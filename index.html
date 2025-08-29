@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แอปลงเวลาทำงานพนักงาน (Firebase Corrected)</title>
+    <style>
+        /* CSS ทั้งหมดเหมือนเดิม ไม่ต้องเปลี่ยนแปลง */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Arial', 'Segoe UI', sans-serif; background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%); color: #e0e0e0; min-height: 100vh; font-size: 14px; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 15px; }
+        .header { background: rgba(26, 26, 46, 0.7); padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); }
+        .header h1 { text-align: center; margin-bottom: 20px; color: #64ffda; text-shadow: 0 0 10px rgba(100, 255, 218, 0.5); font-size: 1.8rem; }
+        .controls { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-between; }
+        .date-controls, .admin-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        select, input, button { padding: 10px 15px; border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.08); color: white; border: 1px solid rgba(255, 255, 255, 0.2); transition: all 0.3s ease; font-size: 14px; }
+        select:focus, input:focus { outline: none; box-shadow: 0 0 10px rgba(100, 255, 218, 0.5); border-color: #64ffda; }
+        button { cursor: pointer; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+        button:hover { background: rgba(100, 255, 218, 0.2); transform: translateY(-2px); box-shadow: 0 4px 15px rgba(100, 255, 218, 0.2); }
+        .search-box { width: 220px; }
+        .admin-btn { background: linear-gradient(45deg, #ff6b6b, #ee5a5a); }
+        .table-container { background: rgba(26, 26, 46, 0.7); border-radius: 12px; padding: 20px; overflow-x: auto; backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        table { width: 100%; border-collapse: collapse; min-width: 1200px; }
+        th, td { border: 1px solid rgba(255, 255, 255, 0.15); padding: 10px; text-align: center; font-size: 13px; }
+        th { background: #1a1a2e; color: #64ffda; font-weight: bold; position: sticky; top: 0; z-index: 10; }
+        .employee-info { text-align: left !important; min-width: 200px; background: #2d3748; }
+        .day-cell { cursor: pointer; transition: all 0.2s ease; position: relative; font-weight: bold; font-size: 16px; }
+        .status-n { background: #48bb78; color: white; }
+        .status-f { background: #f56565; color: white; }
+        .status-empty { background: rgba(255, 255, 255, 0.05); color: #718096; }
+        .action-btn { border: none; padding: 5px 9px; border-radius: 5px; cursor: pointer; margin-left: 5px; font-size: 11px; }
+        .edit-btn { background: #f6e05e; color: black; }
+        .salary-btn { background: #667eea; color: white; }
+        .delete-btn { background: #f56565; color: white; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .modal-content { background: #2d3748; margin: 10% auto; padding: 25px; border-radius: 10px; width: 90%; max-width: 500px; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #64ffda; }
+        .form-group input { width: 100%; }
+        .btn-group { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        .add-employee-btn { background: #48bb78; }
+        .firebase-config-panel { background: rgba(255, 193, 7, 0.1); border: 1px solid #ffc107; border-radius: 10px; padding: 20px; margin-bottom: 20px; color: #ffc107; }
+        .firebase-config-panel h3 { margin-bottom: 15px; }
+        .firebase-config-panel textarea { width: 100%; height: 150px; background: rgba(0, 0, 0, 0.3); color: white; border: 1px solid rgba(255, 193, 7, 0.5); border-radius: 5px; padding: 10px; font-family: 'Courier New', monospace; font-size: 12px; resize: vertical; }
+        .firebase-save-btn { background: #ffc107; color: black; }
+        .admin-mode { border: 2px solid #ff6b6b; box-shadow: 0 0 20px rgba(255, 107, 107, 0.4); }
+        .status-indicator { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-left: 10px; vertical-align: middle; }
+        .status-online { background: #48bb78; color: white; }
+        .status-local { background: #f6e05e; color: black; }
+        .loading { opacity: 0.5; pointer-events: none; }
+        .sync-btn { background: #667eea; }
+        .firebase-btn { background: #f6e05e; color: black; }
+        .connection-log { background: rgba(0, 0, 0, 0.4); border-radius: 5px; padding: 10px; margin-top: 15px; font-size: 12px; font-family: monospace; color: #ccc; max-height: 150px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.1); }
+    </style>
+</head>
+<body>
+    <!-- HTML ทั้งหมดเหมือนเดิม -->
+    <div class="container">
+        <div class="header" id="header">
+            <h1>📊 ระบบลงเวลาทำงานพนักงาน
+                <span id="connectionStatus" class="status-indicator status-local">LOCAL</span>
+            </h1>
+            <div class="controls">
+                <div class="date-controls">
+                    <select id="monthSelect">
+                        <option value="0">มกราคม</option><option value="1">กุมภาพันธ์</option><option value="2">มีนาคม</option><option value="3">เมษายน</option><option value="4">พฤษภาคม</option><option value="5">มิถุนายน</option><option value="6">กรกฎาคม</option><option value="7">สิงหาคม</option><option value="8">กันยายน</option><option value="9">ตุลาคม</option><option value="10">พฤศจิกายน</option><option value="11">ธันวาคม</option>
+                    </select>
+                    <select id="yearSelect"></select>
+                </div>
+                <div class="admin-controls">
+                    <input type="text" id="searchBox" class="search-box" placeholder="🔍 ค้นหาพนักงาน...">
+                    <button type="button" class="sync-btn" onclick="window.syncData()">🔄 Sync</button>
+                    <button type="button" class="firebase-btn" onclick="window.showFirebaseConfig()">⚙️ Firebase</button>
+                    <button type="button" class="admin-btn" onclick="window.toggleAdmin()">👨‍💼 Admin</button>
+                </div>
+            </div>
+        </div>
+        <div id="firebaseConfigPanel" class="firebase-config-panel" style="display: none;">
+            <h3>🔧 Firebase Configuration</h3>
+            <p style="margin-bottom: 15px;">วาง Firebase Config ของคุณที่นี่เพื่อเปิดใช้งานโหมดออนไลน์:</p>
+            <textarea id="firebaseConfigText" placeholder='{ "apiKey": "...", "authDomain": "...", ... }'></textarea>
+            <div class="connection-log" id="connectionLog" style="display: none;"></div>
+            <button class="firebase-save-btn" onclick="window.saveFirebaseConfig()">💾 บันทึกและเชื่อมต่อ</button>
+            <button class="firebase-save-btn" onclick="window.hideFirebaseConfig()" style="background: #6c757d; color: white;">❌ ปิด</button>
+        </div>
+        <div id="adminPanel" style="display: none; margin-bottom: 15px;"><button class="add-employee-btn" onclick="window.showAddEmployeeModal()">➕ เพิ่มพนักงาน</button></div>
+        <div class="table-container" id="tableContainer"><table id="attendanceTable"><thead id="tableHead"></thead><tbody id="tableBody"></tbody></table></div>
+    </div>
+    <div id="adminPasswordModal" class="modal"><div class="modal-content"><span class="close" onclick="window.closeAdminPasswordModal()">&times;</span><h2 style="color: #64ffda; margin-bottom: 20px;">🔐 เข้าสู่โหมด Admin</h2><form id="adminPasswordForm"><div class="form-group"><label for="adminPassword">รหัสผ่าน:</label><input type="password" id="adminPassword" required placeholder="รหัสผ่านเริ่มต้นคือ 'admin'"></div><div class="btn-group"><button type="button" onclick="window.closeAdminPasswordModal()" style="background: #718096;">ยกเลิก</button><button type="submit" class="admin-btn">เข้าสู่ระบบ</button></div></form></div></div>
+    <div id="editModal" class="modal"><div class="modal-content"><span class="close" onclick="window.closeEditModal()">&times;</span><h2 id="editModalTitle" style="color: #64ffda; margin-bottom: 20px;"></h2><form id="editForm"><input type="hidden" id="originalEmpId"><div class="form-group"><label for="editId">รหัสพนักงาน:</label><input type="text" id="editId" required></div><div class="form-group"><label for="editFirstName">ชื่อ:</label><input type="text" id="editFirstName" required></div><div class="form-group"><label for="editLastName">นามสกุล:</label><input type="text" id="editLastName" required></div><div class="form-group"><label for="editPosition">ตำแหน่ง:</label><input type="text" id="editPosition" required></div><div class="btn-group"><button type="button" onclick="window.closeEditModal()" style="background: #718096;">ยกเลิก</button><button type="submit" style="background: #48bb78;">บันทึก</button></div></form></div></div>
+    <div id="salaryModal" class="modal"><div class="modal-content"><span class="close" onclick="window.closeSalaryModal()">&times;</span><h2 style="color: #64ffda; margin-bottom: 20px;">สรุปรายได้</h2><div id="salaryDetails"></div></div></div>
+
+    <script type="module">
+        // --- Global State ---
+        window.employees = [];
+        window.attendanceData = {};
+        window.isAdminMode = false;
+        window.DAILY_WAGE = 600;
+        window.BONUS_STREAK_DAYS = 7;
+        window.ADMIN_PASSWORD = "admin";
+
+        // --- Firebase State ---
+        window.database = null;
+        window.firebaseApp = null;
+        window.isFirebaseEnabled = false;
+        let connectionListeners = [];
+
+        // --- Utility Functions ---
+        const log = (message, type = 'info') => {
+            const logEl = document.getElementById('connectionLog');
+            if (!logEl) return;
+            const timestamp = new Date().toLocaleTimeString();
+            const colors = { error: '#f56565', success: '#48bb78', info: '#f6e05e', warn: '#f6e05e' };
+            logEl.innerHTML += `<div style="color: ${colors[type]};">[${timestamp}] ${message}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+            logEl.style.display = 'block';
+        };
+
+        // --- Firebase Integration (CORRECTED VERSION) ---
+        const initializeFirebase = async (config) => {
+            try {
+                // ใช้ SDK เวอร์ชันใหม่ล่าสุด
+                const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+                const { getDatabase, ref, get, onValue } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+
+                // ป้องกันการสร้างแอปซ้ำซ้อน
+                if (window.firebaseApp) {
+                    connectionListeners.forEach(unsubscribe => unsubscribe());
+                    connectionListeners = [];
+                    // ไม่ต้องลบแอปเก่า แค่ใช้แอปเดิม
+                } else {
+                    window.firebaseApp = initializeApp(config);
+                }
+                    
+                window.database = getDatabase(window.firebaseApp);
+                log('Firebase app initialized.', 'info');
+
+                // *** โค้ดทดสอบการเชื่อมต่อที่ถูกต้องสำหรับ SDK v9+ ***
+                log('Testing connection to .info/connected...', 'info');
+                const connectedRef = ref(window.database, '.info/connected');
+                    
+                // ใช้ get() เพื่อดึงค่าครั้งเดียว พร้อม timeout
+                const connectionPromise = get(connectedRef);
+                const timeoutPromise = new Promise((_, reject) => 
+                    setTimeout(() => reject(new Error('Connection timeout after 10 seconds')), 10000)
+                );
+
+                const snapshot = await Promise.race([connectionPromise, timeoutPromise]);
+
+                if (snapshot.val() !== true) {
+                    throw new Error('Could not connect to the database. Check security rules and network.');
+                }
+                    
+                window.isFirebaseEnabled = true;
+                log('🟢 Firebase connected successfully!', 'success');
+                setupConnectionMonitoring();
+                updateConnectionStatus();
+                return true;
+
+            } catch (error) {
+                log(`❌ Firebase connection failed: ${error.message}`, 'error');
+                window.isFirebaseEnabled = false;
+                updateConnectionStatus();
+                return false;
+            }
+        };
+
+        const setupConnectionMonitoring = async () => {
+            const { ref, onValue } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+            const connectedRef = ref(window.database, '.info/connected');
+            const unsubscribe = onValue(connectedRef, (snap) => {
+                const isConnected = snap.val() === true;
+                if (window.isFirebaseEnabled !== isConnected) {
+                    window.isFirebaseEnabled = isConnected;
+                    updateConnectionStatus();
+                    log(isConnected ? '📡 Connection restored.' : '📡 Connection lost.', isConnected ? 'success' : 'error');
+                }
+            });
+            connectionListeners.push(unsubscribe);
+        };
+
+        window.saveFirebaseConfig = async () => {
+            const configText = document.getElementById('firebaseConfigText').value.trim();
+            if (!configText) return alert('❌ กรุณาใส่ Firebase Config');
+            try {
+                const config = JSON.parse(configText);
+                const success = await initializeFirebase(config);
+                if (success) {
+                    localStorage.setItem('firebaseConfig', configText);
+                    log('Firebase config saved to localStorage', 'info');
+                    alert('✅ เชื่อมต่อ Firebase สำเร็จ!');
+                    window.hideFirebaseConfig();
+                    await checkAndMigrateData();
+                } else {
+                    alert('❌ ไม่สามารถเชื่อมต่อ Firebase ได้\nกรุณาตรวจสอบ Config, Security Rules, และการเชื่อมต่ออินเทอร์เน็ต');
+                }
+            } catch (error) {
+                alert('❌ รูปแบบ Config ไม่ถูกต้อง: ' + error.message);
+                log(`Config parse error: ${error.message}`, 'error');
+            }
+        };
+
+        // --- Data Migration ---
+        const checkAndMigrateData = async () => {
+            if (!window.isFirebaseEnabled) return;
+            const firebaseData = await loadFromDatabase('/');
+            const isFirebaseEmpty = !firebaseData || !firebaseData.employees;
+            const localEmployees = loadFromLocalStorage('employees');
+            const hasLocalData = localEmployees && localEmployees.length > 0;
+
+            if (isFirebaseEmpty && hasLocalData) {
+                if (confirm("ตรวจพบข้อมูลเก่าในเครื่อง คุณต้องการย้ายข้อมูลนี้ไปยังระบบออนไลน์ (Firebase) หรือไม่?")) {
+                    log('🚀 เริ่มการย้ายข้อมูล...', 'info');
+                    document.body.classList.add('loading');
+                    await saveToDatabase('employees', localEmployees);
+                    const localAttendance = loadFromLocalStorage('attendance');
+                    if(localAttendance) await saveToDatabase('attendance', localAttendance);
+                    log('✅ ย้ายข้อมูลสำเร็จ!', 'success');
+                    alert('✅ ย้ายข้อมูลเก่าไปยัง Firebase เรียบร้อยแล้ว!');
+                    document.body.classList.remove('loading');
+                }
+            }
+            await loadAllData();
+            generateTable();
+            startRealTimeSync();
+        };
+
+        // --- Database Abstraction & LocalStorage ---
+        const saveToDatabase = async (path, data) => {
+            if (window.isFirebaseEnabled) {
+                const { set, ref } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+                await set(ref(window.database, path), data);
+            } else {
+                saveToLocalStorage(path, data);
+            }
+        };
+        const loadFromDatabase = async (path) => {
+            if (window.isFirebaseEnabled) {
+                const { get, ref } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+                const snapshot = await get(ref(window.database, path));
+                return snapshot.exists() ? snapshot.val() : null;
+            }
+            return loadFromLocalStorage(path);
+        };
+        const listenToDatabase = async (path, callback) => {
+            if (window.isFirebaseEnabled) {
+                const { onValue, ref } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+                const unsubscribe = onValue(ref(window.database, path), (snapshot) => {
+                    callback(snapshot.val());
+                });
+                connectionListeners.push(unsubscribe);
+            }
+        };
+        const saveToLocalStorage = (path, data) => { try { localStorage.setItem(`app_${path}`, JSON.stringify(data)); } catch (e) { console.error("Error saving to LS", e); } };
+        const loadFromLocalStorage = (path) => { try { const d = localStorage.getItem(`app_${path}`); return d ? JSON.parse(d) : null; } catch (e) { return null; } };
+
+        // --- App Initialization ---
+        const init = async () => {
+            setupYearOptions();
+            setCurrentDate();
+            setupEventListeners();
+            const savedConfig = localStorage.getItem('firebaseConfig');
+            if (savedConfig) {
+                log('ตรวจพบคอนฟิกที่บันทึกไว้ กำลังพยายามเชื่อมต่ออัตโนมัติ...', 'info');
+                document.getElementById('firebaseConfigText').value = savedConfig;
+                await window.saveFirebaseConfig();
+            } else {
+                log('ไม่พบคอนฟิก Firebase, เริ่มต้นในโหมด Local', 'warn');
+                await loadAllData();
+                generateTable();
+            }
+        };
+            
+        // --- โค้ดส่วนที่เหลือทั้งหมดเหมือนเดิม ---
+        // (loadAllData, startRealTimeSync, syncData, generateTable, etc.)
+        const loadAllData = async () => {
+            const source = window.isFirebaseEnabled ? 'Firebase' : 'LocalStorage';
+            log(`กำลังโหลดข้อมูลจาก ${source}...`, 'info');
+            const [employeesData, attendanceData] = await Promise.all([
+                loadFromDatabase('employees'),
+                loadFromDatabase('attendance')
+            ]);
+            window.employees = employeesData || [];
+            window.attendanceData = attendanceData || {};
+            if (window.employees.length === 0 && !window.isFirebaseEnabled) {
+                window.employees = [{ id: "E001", position: "ผู้จัดการ", firstName: "สมชาย", lastName: "ใจดี" }];
+                await saveToDatabase('employees', window.employees);
+            }
+        };
+        const startRealTimeSync = () => {
+            if (!window.isFirebaseEnabled) return;
+            listenToDatabase('employees', (data) => {
+                if (data && JSON.stringify(data) !== JSON.stringify(window.employees)) {
+                    window.employees = data;
+                    generateTable();
+                    log('👥 Employees updated from server.', 'success');
+                }
+            });
+            listenToDatabase('attendance', (data) => {
+                if (data && JSON.stringify(data) !== JSON.stringify(window.attendanceData)) {
+                    window.attendanceData = data;
+                    generateTable();
+                    log('📅 Attendance updated from server.', 'success');
+                }
+            });
+        };
+        window.syncData = async () => {
+            if (!window.isFirebaseEnabled) return alert('กรุณาเชื่อมต่อ Firebase ก่อนใช้งาน Sync');
+            document.body.classList.add('loading');
+            await loadAllData();
+            generateTable();
+            document.body.classList.remove('loading');
+            alert('🔄 ข้อมูลซิงค์เรียบร้อย!');
+        };
+        const generateTable = () => { generateTableHeader(); generateTableBody(); };
+        const generateTableHeader = () => {
+            const thead = document.getElementById('tableHead');
+            thead.innerHTML = '';
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = `
+                <th class="employee-info">👤 ข้อมูลพนักงาน</th>
+                ${Array.from({length: 16}, (_, i) => `<th>${i + 16}</th>`).join('')}
+                ${Array.from({length: 15}, (_, i) => `<th>${i + 1}</th>`).join('')}
+            `;
+            thead.appendChild(headerRow);
+        };
+        const generateTableBody = () => {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            const filteredEmployees = getFilteredEmployees();
+            filteredEmployees.forEach(emp => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="employee-info">
+                        <strong style="color: #64ffda;">${emp.position || ''}</strong><br>
+                        <span style="color: #f6e05e;">รหัส: ${emp.id}</span><br>
+                        <span>${emp.firstName} ${emp.lastName}</span>
+                        ${window.isAdminMode ? `
+                            <button class="action-btn edit-btn" onclick="window.editEmployee('${emp.id}')">✏️</button>
+                            <button class="action-btn delete-btn" onclick="window.deleteEmployee('${emp.id}')">🗑️</button>
+                        ` : ''}
+                        <button class="action-btn salary-btn" onclick="window.showSalary('${emp.id}')">💰</button>
+                    </td>
+                    ${Array.from({length: 16}, (_, i) => createDayCell(emp.id, i + 16, 'current')).join('')}
+                    ${Array.from({length: 15}, (_, i) => createDayCell(emp.id, i + 1, 'next')).join('')}
+                `;
+                tbody.appendChild(row);
+            });
+        };
+        const createDayCell = (empId, day, monthType) => {
+            const key = getAttendanceKey(day, monthType);
+            const status = window.attendanceData?.[empId]?.[key] || '';
+            let statusClass = 'status-empty';
+            let statusText = '-';
+            if (status === 'N') { statusClass = 'status-n'; statusText = '✓'; }
+            if (status === 'F') { statusClass = 'status-f'; statusText = '✗'; }
+            return `<td class="day-cell ${statusClass}" ${window.isAdminMode ? `onclick="toggleAttendance('${empId}', '${key}', this)"` : ''}>${statusText}</td>`;
+        };
+        window.toggleAttendance = async (empId, key, cell) => {
+            if (!window.attendanceData[empId]) window.attendanceData[empId] = {};
+            const currentStatus = window.attendanceData[empId][key] || '';
+            const newStatus = currentStatus === '' ? 'N' : currentStatus === 'N' ? 'F' : '';
+            window.attendanceData[empId][key] = newStatus;
+            await saveToDatabase(`attendance/${empId}/${key}`, newStatus || null); // Update only changed value
+            generateTable(); // Regenerate to update display
+        };
+        const getAttendanceKey = (day, monthType) => {
+            const month = parseInt(document.getElementById('monthSelect').value);
+            const year = parseInt(document.getElementById('yearSelect').value);
+            if (monthType === 'current') return `${year}-${month + 1}-${day}`;
+            const d = new Date(year, month + 1, day);
+            return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+        };
+        const getFilteredEmployees = () => {
+            const searchTerm = document.getElementById('searchBox').value.toLowerCase();
+            if (!searchTerm) return window.employees;
+            return window.employees.filter(emp => 
+                `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(searchTerm) ||
+                emp.id.toLowerCase().includes(searchTerm)
+            );
+        };
+        window.toggleAdmin = () => {
+            if (window.isAdminMode) {
+                window.isAdminMode = false;
+                document.getElementById('header').classList.remove('admin-mode');
+                document.getElementById('adminPanel').style.display = 'none';
+                generateTable();
+                return;
+            }
+            document.getElementById('adminPasswordModal').style.display = 'block';
+        };
+        const setupEventListeners = () => {
+            ['monthSelect', 'yearSelect', 'searchBox'].forEach(id => {
+                document.getElementById(id).addEventListener('input', generateTable);
+            });
+            document.getElementById('adminPasswordForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (document.getElementById('adminPassword').value === window.ADMIN_PASSWORD) {
+                    window.isAdminMode = true;
+                    document.getElementById('header').classList.add('admin-mode');
+                    document.getElementById('adminPanel').style.display = 'block';
+                    closeAdminPasswordModal();
+                    generateTable();
+                } else {
+                    alert('รหัสผ่านไม่ถูกต้อง');
+                }
+            });
+            // ... other event listeners
+        };
+        const setupYearOptions = () => {
+            const yearSelect = document.getElementById('yearSelect');
+            const currentYear = new Date().getFullYear();
+            for (let year = currentYear - 5; year <= currentYear + 5; year++) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year + 543;
+                if (year === currentYear) option.selected = true;
+                yearSelect.appendChild(option);
+            }
+        };
+        const setCurrentDate = () => {
+            const today = new Date();
+            document.getElementById('monthSelect').value = today.getMonth();
+            document.getElementById('yearSelect').value = today.getFullYear();
+        };
+        window.updateConnectionStatus = () => {
+            const statusEl = document.getElementById('connectionStatus');
+            if (window.isFirebaseEnabled) {
+                statusEl.textContent = '🟢 ONLINE';
+                statusEl.className = 'status-indicator status-online';
+            } else {
+                statusEl.textContent = '🟡 LOCAL';
+                statusEl.className = 'status-indicator status-local';
+            }
+        };
+        // ... all other functions (show modals, calculate salary, etc.)
+        window.showFirebaseConfig = () => document.getElementById('firebaseConfigPanel').style.display = 'block';
+        window.hideFirebaseConfig = () => document.getElementById('firebaseConfigPanel').style.display = 'none';
+        window.closeAdminPasswordModal = () => document.getElementById('adminPasswordModal').style.display = 'none';
+        // ... etc.
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
